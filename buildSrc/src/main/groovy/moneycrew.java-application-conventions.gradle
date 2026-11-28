@@ -1,4 +1,0 @@
-plugins {
-    id 'moneycrew.java-common-conventions'
-    id 'application'
-}

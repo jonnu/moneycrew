@@ -1,11 +1,6 @@
-FROM amazoncorretto:15
+FROM amazoncorretto:25-alpine3.24
 
-ARG TOKEN_ARG
-ENV TOKEN=$TOKEN_ARG
-
-ARG JAR_FILE=discordbot/build/libs/moneycrew-discord*.jar
+ARG JAR_FILE=discordbot/build/libs/moneycrew-discord*-all.jar
 COPY ${JAR_FILE} app.jar
 
-EXPOSE 8080
-
-ENTRYPOINT ["java", "-jar", "/app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-XX:+UseSerialGC", "-jar", "/app.jar"]

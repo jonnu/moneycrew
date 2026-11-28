@@ -9,7 +9,6 @@ https://discord.gg/tNqR3dG
 ### Features
 
 - React-for-role channel access.
-- [FACEIT](https://www.faceit.com/) cs:go integration (`!faceit`)
 - Status commands (`!uptime`).
 
 ### Status
