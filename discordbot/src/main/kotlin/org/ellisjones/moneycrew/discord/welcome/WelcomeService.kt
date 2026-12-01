@@ -6,7 +6,7 @@ import jakarta.inject.Singleton
 import net.dv8tion.jda.api.JDA
 import net.dv8tion.jda.api.entities.Guild
 import org.ellisjones.moneycrew.discord.BotConfig
-import java.util.concurrent.CompletableFuture
+import org.ellisjones.moneycrew.discord.channel.ensureSoleMessage
 
 private val log = KotlinLogging.logger {}
 
@@ -19,23 +19,15 @@ class WelcomeService @Inject constructor(
         val channel = jda.getTextChannelById(config.welcomeChannelId)
             ?: return log.warn { "Welcome channel ${config.welcomeChannelId} not found" }
 
-        log.info { "Welcome message going..." }
-
-        val old = channel.history.retrievePast(HISTORY_LIMIT).complete()
-        CompletableFuture.allOf(*channel.purgeMessages(old).toTypedArray()).join()
-
-        channel.sendMessage(welcomeMessage(inviteUrl(channel.guild))).complete()
-        log.info { "Welcome message posted" }
+        channel.ensureSoleMessage(welcomeMessage(inviteUrl(channel.guild)))
     }
 
-    private fun inviteUrl(guild: Guild): String? =
-        runCatching { guild.retrieveInvites().complete().firstOrNull()?.url }
-            .onFailure { log.warn(it) { "Unable to fetch an invite link (needs Manage Server)" } }
-            .getOrNull()
+    private fun inviteUrl(guild: Guild): String? = runCatching {
+        val invites = guild.retrieveInvites().complete()
+        invites.filter { it.maxAge == 0 }.ifEmpty { invites }.minByOrNull { it.timeCreated }?.url
+    }.onFailure { log.warn(it) { "Unable to fetch an invite link (needs Manage Server)" } }.getOrNull()
 
     private companion object {
-        const val HISTORY_LIMIT = 25
-
         fun welcomeMessage(inviteUrl: String?): String = buildString {
             append("Welcome to JONTE's MONEY CREW.\n\n")
             append("**Rules**\n\n")

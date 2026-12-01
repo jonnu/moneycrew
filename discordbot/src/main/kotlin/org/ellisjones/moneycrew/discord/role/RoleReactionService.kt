@@ -14,8 +14,8 @@ import net.dv8tion.jda.api.events.message.react.MessageReactionRemoveEvent
 import net.dv8tion.jda.api.exceptions.PermissionException
 import net.dv8tion.jda.api.hooks.ListenerAdapter
 import org.ellisjones.moneycrew.discord.BotConfig
+import org.ellisjones.moneycrew.discord.channel.ensureSoleMessage
 import org.ellisjones.moneycrew.discord.text.normalise
-import java.util.concurrent.CompletableFuture
 
 private val log = KotlinLogging.logger {}
 
@@ -34,19 +34,7 @@ class RoleReactionService @Inject constructor(
         val channel = jda.getTextChannelById(config.roleChannelId)
             ?: return log.warn { "Role channel ${config.roleChannelId} not found" }
 
-        val content = roleMessage(bindings.map { it.first })
-        val recent = channel.history.retrievePast(HISTORY_LIMIT).complete()
-        val existing = recent.firstOrNull { it.contentRaw.trim() == content.trim() }
-
-        val message = if (existing != null) {
-            log.info { "I found an existing message. I'll just clean the others I find." }
-            purge(channel.purgeMessages(recent - existing))
-            existing
-        } else {
-            log.info { "I didn't see the message, so I'm going to post it." }
-            purge(channel.purgeMessages(recent))
-            channel.sendMessage(content).complete()
-        }
+        val message = channel.ensureSoleMessage(roleMessage(bindings.map { it.first }))
 
         roleMessageId = message.idLong
         bindings.forEach { (emoji, _) -> message.addReaction(emoji).queue() }
@@ -90,15 +78,7 @@ class RoleReactionService @Inject constructor(
             .onEach { (emoji, role) -> log.info { "Bound ${emoji.name} --> ${role.name}" } }
     }
 
-    private fun purge(deletions: List<CompletableFuture<Void>>) {
-        CompletableFuture.allOf(*deletions.toTypedArray())
-            .exceptionally { log.warn(it) { "Failed to delete old messages" }; null }
-            .join()
-    }
-
     private companion object {
-        const val HISTORY_LIMIT = 25
-
         fun roleMessage(emojis: List<RichCustomEmoji>): String = buildString {
             append("__Role Administration__\n\n")
             append(emojis.joinToString("\n") { "${it.asMention} → ${normalise(it.name)}" })
